@@ -7,13 +7,15 @@ export async function placeOrder(data, user, settings, discounts, kind, challeng
   const id = newKey('orders');
   const discount = calculateDiscount(data, discounts, kind);
   const pointsEarned = earnedPoints(settings);
+  const challengeCounted = settings.challengeActive !== false && settings.challengeActive !== 'false' && !challenge?.completed;
+  const challengeWeek = challengeCounted ? weekKey(now) : null;
   const commissionRate = Number(data.deliveryFee) > 0 ? Number(data.commission || 0) / Number(data.deliveryFee) : 0;
   const order = { ...data, ...discount, commission: (data.orderType === 'market' ? Math.max(0, Number(data.deliveryFee) - discount.discountAmount) : discount.price) * commissionRate,
     name: user.name, customerName: user.name, phone: user.phone, customerPhone: user.phone,
-    customerArea: user.area, time: now.getTime(), orderTimeString: formatTime(`${now.getHours()}:${now.getMinutes()}`), pointsEarned };
+    customerArea: user.area, time: now.getTime(), orderTimeString: formatTime(`${now.getHours()}:${now.getMinutes()}`), pointsEarned, challengeCounted, challengeWeek };
   const updates = { [`orders/${id}`]: order };
   if (pointsEarned) updates[`users_points/${user.phone}`] = increment(pointsEarned);
-  if (pointsEarned && settings.challengeActive !== false && !challenge.completed) updates[`users_challenges/${user.phone}/${weekKey(now)}/ordersCount`] = increment(1);
+  if (challengeCounted) updates[`users_challenges/${user.phone}/${challengeWeek}/ordersCount`] = increment(1);
   await patch('/', updates);
   return { ...order, id };
 }
@@ -26,6 +28,11 @@ export async function cancelCustomerOrder(id, phone) {
   if (!result.committed) throw new Error('الطلب اتحدث، راجع حالته الحالية');
   const order = result.snapshot.val();
   if (order.pointsEarned) await transaction(`users_points/${phone}`, (points) => Math.max(0, Number(points || 0) - Number(order.pointsEarned)));
+  const challengeWeek = order.challengeWeek || (order.time ? weekKey(new Date(Number(order.time))) : null);
+  const challengeCounted = order.challengeCounted ?? Number(order.pointsEarned) > 0;
+  if (challengeCounted && challengeWeek) {
+    await transaction(`users_challenges/${phone}/${challengeWeek}/ordersCount`, (count) => Math.max(0, Number(count || 0) - 1));
+  }
 }
 
 export async function deductPoints(phone, cost) {
@@ -57,11 +64,20 @@ export async function claimCard(phone, area, network, cost) {
 }
 
 export async function rewardInvite(phone, settings) {
-  if (settings.active === false || settings.inviteActive === false) return;
+  if (settings.active === false || settings.active === 'false' || settings.inviteActive === false || settings.inviteActive === 'false') return;
   const invitation = await read(`users_invites/${phone}`);
   if (!invitation?.inviter || invitation.rewarded) return;
   const result = await transaction(`users_invites/${phone}/rewarded`, (value) => value === true ? undefined : true);
   if (!result.committed) return;
   const reward = Math.max(0, Number(settings.inviteReward) || 0);
-  await patch('/', { [`users_points/${phone}`]: increment(reward), [`users_points/${invitation.inviter}`]: increment(reward) });
+  try {
+    await patch('/', { [`users_points/${phone}`]: increment(reward), [`users_points/${invitation.inviter}`]: increment(reward) });
+  } catch (error) {
+    try {
+      await transaction(`users_invites/${phone}/rewarded`, (value) => value === true ? false : undefined);
+    } catch (rollbackError) {
+      console.error('Could not restore invitation reward status', rollbackError);
+    }
+    throw error;
+  }
 }

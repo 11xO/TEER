@@ -22,7 +22,7 @@ self.addEventListener('push', (event) => {
   const notification = payload.notification || payload;
   const data = payload.data || {};
   event.waitUntil(self.registration.showNotification(notification.title || data.title || 'teer', {
-    body: notification.body || data.body || 'لديك إشعار جديد', icon: new URL('icons/logo-192.png', appScope).href, badge: new URL('icons/logo-192.png', appScope).href,
+    body: notification.body || data.body || 'لديك إشعار جديد', icon: new URL('icons/logo-192.webp', appScope).href, badge: new URL('icons/logo-192.webp', appScope).href,
     dir: 'rtl', lang: 'ar', data: { url: safeNotificationURL(notification.click_action || data.url || payload.url) },
   }));
 });

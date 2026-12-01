@@ -9,6 +9,8 @@ import { getSession, logoutSession } from '../../api/whatsappVerification.js';
 import { useSession } from '../../api/useSession.js';
 import { useApiRealtime } from '../../api/realtime.js';
 import { clearPrivateSession } from '../../api/queryClient.js';
+import { rewardInvite } from '../../api/orders.js';
+import { DEFAULT_REWARDS } from '../../utils/orders.js';
 
 export function useAuth(toast) {
   const [user, setUser] = useState(storedUser);
@@ -53,10 +55,20 @@ export function useAuth(toast) {
     await saveProfile(phone, { ...next, lastLogin: Date.now() });
     if (!isCurrent()) return;
     if (data.inviteCode) {
+      const code = data.inviteCode.trim().toUpperCase();
       const existing = await read(`users_invites/${phone}`);
-      const inviter = await read(`invite_codes/${data.inviteCode}`);
+      const inviter = await read(`invite_codes/${code}`);
       if (!isCurrent()) return;
-      if (!existing && inviter && inviter !== phone) await write(`users_invites/${phone}`, { code: data.inviteCode, inviter, usedAt: Date.now(), rewarded: false });
+      if (!existing && inviter && inviter !== phone) await write(`users_invites/${phone}`, { code, inviter, usedAt: Date.now(), rewarded: false });
+    }
+    const invitation = await read(`users_invites/${phone}`);
+    if (invitation?.inviter && !invitation.rewarded) {
+      const configuredRewards = await read(`reward_settings/${next.area}`);
+      try {
+        await rewardInvite(phone, { ...DEFAULT_REWARDS, ...configuredRewards });
+      } catch (error) {
+        console.error('Invite reward failed after registration', error);
+      }
     }
     if (!isCurrent()) return;
     setUser(next); setPreview(false); setPendingId(null);
@@ -113,6 +125,11 @@ export function useAuth(toast) {
     if (!data.name.trim()) throw new Error('اكتب اسمك');
     if (!validPhone(data.phone)) throw new Error('رقم الموبايل لازم 11 رقم');
     if (!data.area) throw new Error('اختر منطقتك');
+    const inviteCode = data.inviteCode.trim().toUpperCase();
+    if (inviteCode) {
+      const inviter = await read(`invite_codes/${inviteCode}`);
+      if (!inviter || inviter === String(data.phone).replace(/\D/g, '')) throw new Error('كود الدعوة غير صحيح');
+    }
     if (WHATSAPP_VERIFICATION_ENABLED) {
       const verified = await getSession();
       if (!verified?.verified || verified.phone !== data.phone) throw new Error('محتاج تأكيد رقم واتساب الأول');
@@ -124,7 +141,7 @@ export function useAuth(toast) {
     if (approved) { await login(approved); return null; }
     const pending = existing.find((item) => item.status === 'pending');
     if (pending) { storage.set('pending_registration_id', pending.id); setPendingId(pending.id); return pending; }
-    const request = { ...data, name: data.name.trim(), address: '', inviteCode: data.inviteCode.trim().toUpperCase(), status: 'pending', requestedAt: Date.now(), whatsappSent: !WHATSAPP_VERIFICATION_ENABLED, deviceInfo: navigator.userAgent.substring(0, 100) };
+    const request = { ...data, name: data.name.trim(), address: '', inviteCode, status: 'pending', requestedAt: Date.now(), whatsappSent: !WHATSAPP_VERIFICATION_ENABLED, deviceInfo: navigator.userAgent.substring(0, 100) };
     const id = await create('pending_registrations', request);
     storage.set('pending_registration_id', id); setPendingId(id);
     return { ...request, id };

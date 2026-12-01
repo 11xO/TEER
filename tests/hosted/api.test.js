@@ -34,6 +34,8 @@ async function fixture(t, { withProvider = false } = {}) {
 test('hosted Worker serves frontend assets and a live D1 health endpoint', async (t) => {
   const f = await fixture(t);
   const home = await f.runtime.dispatchFetch(ORIGIN + '/'); assert.equal(home.status, 200); assert.match(await home.text(), /id="root"/);
+  const icon = await f.runtime.dispatchFetch(ORIGIN + '/icons/logo-192.webp');
+  assert.equal(icon.status, 200); assert.equal(icon.headers.get('Content-Type'), 'image/webp');
   const health = await f.request('/api/health'); assert.equal(health.status, 200); assert.equal(health.data.storage, 'd1'); assert.equal(health.data.whatsappConfigured, false);
   assert.equal((await f.request('/api/session')).status, 401);
   assert.equal((await f.request('/api/no-route')).status, 404);

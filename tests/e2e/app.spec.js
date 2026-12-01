@@ -74,6 +74,58 @@ test('shipping and current orders update independently, active orders cannot be 
   expect(await page.evaluate(({ phone }) => window.__fixture.data.primary.users_points[phone], { phone })).toBe(490);
 });
 
+test('cancelling an order restores its weekly challenge progress and earned points', async ({ page }) => {
+  await setup(page);
+  const progress = await page.evaluate(async ({ user, phone }) => {
+    const { placeOrder, cancelCustomerOrder } = await import('/src/api/orders.js');
+    const order = await placeOrder({ type: 'مشوار', orderType: 'trip', status: 'ready_for_driver', price: 15, deliveryFee: 15 },
+      user, { active: true, pointsPerOrder: 10, challengeActive: true }, {}, 'trip', null);
+    const challengePath = `users_challenges/${phone}/${order.challengeWeek}/ordersCount`;
+    const readPath = (path) => path.split('/').reduce((value, key) => value?.[key], window.__fixture.data.primary) || 0;
+    const afterOrder = { count: readPath(challengePath), points: readPath(`users_points/${phone}`) };
+    await cancelCustomerOrder(order.id, phone);
+    const afterCancel = { count: readPath(challengePath), points: readPath(`users_points/${phone}`) };
+    await window.__fixture.write(challengePath, 1);
+    await window.__fixture.write(`users_points/${phone}`, 510);
+    await window.__fixture.write('orders/legacy', { phone, status: 'ready_for_driver', pointsEarned: 10, time: Date.now() });
+    await cancelCustomerOrder('legacy', phone);
+    const afterLegacyCancel = { count: readPath(challengePath), points: readPath(`users_points/${phone}`) };
+    return { afterOrder, afterCancel, afterLegacyCancel };
+  }, { user, phone });
+  expect(progress).toEqual({
+    afterOrder: { count: 1, points: 510 },
+    afterCancel: { count: 0, points: 500 },
+    afterLegacyCancel: { count: 0, points: 500 },
+  });
+});
+
+test('a valid referral code awards both users after registration approval', async ({ page }) => {
+  const data = fixtureData();
+  const inviter = '01222222222';
+  data.primary.invite_codes.MISH2222 = inviter;
+  data.primary.users_points[inviter] = 100;
+  await setup(page, { loggedIn: false, data });
+
+  await page.getByLabel('اسمك الكامل').fill(user.name);
+  await page.getByLabel('رقم موبايلك', { exact: true }).fill(user.phone);
+  await page.getByRole('button', { name: '📍 اختر منطقتك...' }).click();
+  await page.getByRole('button', { name: area }).click();
+  await page.getByLabel('كود دعوة صاحبك (اختياري)').fill('mish2222');
+  await page.getByRole('button', { name: 'أرسل على واتساب للتسجيل' }).click();
+  await expect(page.getByText('⏳ جاري المراجعة')).toBeVisible();
+
+  await page.evaluate(async () => {
+    const id = Object.keys(window.__fixture.data.primary.pending_registrations)[0];
+    await window.__fixture.patch('pending_registrations/' + id, { status: 'approved' });
+  });
+  await expect(page.getByText(user.name, { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(({ phone, inviter }) => ({
+    referred: window.__fixture.data.primary.users_points[phone],
+    inviter: window.__fixture.data.primary.users_points[inviter],
+    rewarded: window.__fixture.data.primary.users_invites?.[phone]?.rewarded,
+  }), { phone: user.phone, inviter })).toEqual({ referred: 550, inviter: 150, rewarded: true });
+});
+
 test('address editor flushes changes before closing and resubscribes after area change', async ({ page }) => {
   await setup(page);
   await page.getByRole('button', { name: 'تعديل العنوان', exact: true }).click();
@@ -112,7 +164,11 @@ test('production PWA caches bundled fonts, icons, and shell for offline restart'
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
   expect(manifest).toMatchObject({ display: 'standalone', lang: 'ar', dir: 'rtl' });
-  for (const icon of manifest.icons) expect((await page.request.get('http://localhost:4174/' + icon.src.replace('./', ''))).ok()).toBe(true);
+  const icons = await page.evaluate(async (manifestIcons) => Promise.all(manifestIcons.map(async (icon) => {
+    const response = await fetch(new URL(icon.src, location.href));
+    return { ok: response.ok, type: response.headers.get('content-type') };
+  })), manifest.icons);
+  expect(icons.every((icon) => icon.ok && icon.type === 'image/webp')).toBe(true);
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByLabel('اسمك الكامل')).toBeVisible();
