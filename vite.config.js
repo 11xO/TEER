@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
-  base: './',
+ base:'/TEER/'
   server: { proxy: { '/api': { target: 'http://127.0.0.1:3001', changeOrigin: false, ws: true } } },
   build: { rollupOptions: { output: { manualChunks(id) {
     if (!id.includes('/node_modules/')) return undefined;
