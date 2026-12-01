@@ -29,6 +29,16 @@ jobs:
         run: npm ci
       - name: Build app
         run: npm run build
+      - name: Verify production bundle
+        run: |
+          node --input-type=module <<'NODE'
+          import { existsSync, readFileSync } from 'node:fs';
+          const html = readFileSync('dist/index.html', 'utf8');
+          const jsChunk = html.match(/index-[A-Za-z0-9_-]+\.js/)?.[0];
+          if (!jsChunk || !existsSync(`dist/assets/${jsChunk}`) || html.includes('/src/main.jsx')) {
+            throw new Error('Production build is missing the app bundle.');
+          }
+          NODE
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
