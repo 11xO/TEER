@@ -48,23 +48,24 @@ export const findByPhone=async(path,phone)=>Object.fromEntries(Object.entries(at
 export const saveProfile=async(phone,changes)=>{for(const database of ['primary','secondary']) for(const collection of ['customers','approved_users']) await patch(collection+'/'+phone,changes,database);};
 window.__fixture={write,patch,data};
 `;
-export async function setup(page, { loggedIn = true, discounts, data = fixtureData(), url = '/', apiHandler } = {}) {
+export async function setup(page, { loggedIn = true, pendingId, discounts, data = fixtureData(), url = '/', apiHandler } = {}) {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (!['localhost', '127.0.0.1'].includes(url.hostname)) return route.abort();
-    if (url.pathname === '/src/api/firebase.js') return route.fulfill({ status: 200, contentType: 'application/javascript', body: mockSource });
+    if (url.pathname.endsWith('/src/api/firebase.js')) return route.fulfill({ status: 200, contentType: 'application/javascript', body: mockSource });
     return route.continue();
   });
   if (apiHandler) await page.route((url) => url.pathname.startsWith('/api/'), apiHandler);
   await page.routeWebSocket('**/api/events', (socket) => { socket.send(JSON.stringify({ type: 'session.updated' })); });
-  await page.addInitScript(({ data, loggedIn, discounts, user }) => {
+  await page.addInitScript(({ data, loggedIn, pendingId, discounts, user }) => {
     window.__testData = data; window.__testId = 0;
     if (!sessionStorage.getItem('fixture-initialized')) {
       localStorage.clear(); sessionStorage.setItem('fixture-initialized', 'true');
       if (loggedIn) for (const [key, value] of Object.entries(user)) localStorage.setItem('user_' + key, value);
       if (discounts) localStorage.setItem('mishwarak_discounts:' + user.phone, JSON.stringify(discounts));
     }
-  }, { data, loggedIn, discounts, user });
+    if (pendingId) localStorage.setItem('pending_registration_id', pendingId);
+  }, { data, loggedIn, pendingId, discounts, user });
   await page.goto(url);
   await page.locator('.splash').waitFor({ state: 'detached' });
 }

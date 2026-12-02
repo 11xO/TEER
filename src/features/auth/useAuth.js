@@ -9,8 +9,6 @@ import { getSession, logoutSession } from '../../api/whatsappVerification.js';
 import { useSession } from '../../api/useSession.js';
 import { useApiRealtime } from '../../api/realtime.js';
 import { clearPrivateSession } from '../../api/queryClient.js';
-import { rewardInvite } from '../../api/orders.js';
-import { DEFAULT_REWARDS } from '../../utils/orders.js';
 
 export function useAuth(toast) {
   const [user, setUser] = useState(storedUser);
@@ -60,15 +58,6 @@ export function useAuth(toast) {
       const inviter = await read(`invite_codes/${code}`);
       if (!isCurrent()) return;
       if (!existing && inviter && inviter !== phone) await write(`users_invites/${phone}`, { code, inviter, usedAt: Date.now(), rewarded: false });
-    }
-    const invitation = await read(`users_invites/${phone}`);
-    if (invitation?.inviter && !invitation.rewarded) {
-      const configuredRewards = await read(`reward_settings/${next.area}`);
-      try {
-        await rewardInvite(phone, { ...DEFAULT_REWARDS, ...configuredRewards });
-      } catch (error) {
-        console.error('Invite reward failed after registration', error);
-      }
     }
     if (!isCurrent()) return;
     setUser(next); setPreview(false); setPendingId(null);

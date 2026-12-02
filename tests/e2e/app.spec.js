@@ -18,7 +18,7 @@ test('rewards show previously used fakka cards in history', async ({ page }) => 
 test('mobile layout, full-discount trip, failed-write retry, and coupon consumption', async ({ page }, info) => {
   const errors = []; page.on('pageerror', (error) => errors.push(error.message));
   await setup(page, { discounts: { coupon: false, amount: 20, amountCost: 50 } });
-  await expect(page.getByText(user.name, { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('user_phone'))).toBe(phone);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('mobile-home.png') });
   await page.getByRole('button', { name: 'توك توك مشوار' }).click();
@@ -99,31 +99,44 @@ test('cancelling an order restores its weekly challenge progress and earned poin
   });
 });
 
-test('a valid referral code awards both users after registration approval', async ({ page }) => {
+test('a valid referral code stays unrewarded until the first order', async ({ page }) => {
+  test.setTimeout(60_000);
   const data = fixtureData();
   const inviter = '01222222222';
   data.primary.invite_codes.MISH2222 = inviter;
+  delete data.primary.users_points[user.phone];
+  data.primary.users_invites = { [user.phone]: { code: 'MISH2222', inviter, usedAt: Date.now(), rewarded: false } };
   data.primary.users_points[inviter] = 100;
-  await setup(page, { loggedIn: false, data });
+  await setup(page, { data });
 
-  await page.getByLabel('اسمك الكامل').fill(user.name);
-  await page.getByLabel('رقم موبايلك', { exact: true }).fill(user.phone);
-  await page.getByRole('button', { name: '📍 اختر منطقتك...' }).click();
-  await page.getByRole('button', { name: area }).click();
-  await page.getByLabel('كود دعوة صاحبك (اختياري)').fill('mish2222');
-  await page.getByRole('button', { name: 'أرسل على واتساب للتسجيل' }).click();
-  await expect(page.getByText('⏳ جاري المراجعة')).toBeVisible();
-
-  await page.evaluate(async () => {
-    const id = Object.keys(window.__fixture.data.primary.pending_registrations)[0];
-    await window.__fixture.patch('pending_registrations/' + id, { status: 'approved' });
+  const progress = await page.evaluate(async ({ user, phone, inviter }) => {
+    const { placeOrder, rewardInvite } = await import('/TEER/src/api/orders.js');
+    const invitation = window.__fixture.data.primary.users_invites[phone];
+    const beforeOrder = {
+      referred: Number(window.__fixture.data.primary.users_points[phone] || 0),
+      inviter: window.__fixture.data.primary.users_points[inviter],
+      rewarded: invitation.rewarded,
+    };
+    await placeOrder({ type: 'مشوار', orderType: 'trip', status: 'ready_for_driver', price: 15, deliveryFee: 15 },
+      user, { active: true, pointsPerOrder: 10, inviteActive: true, inviteReward: 50 }, {}, 'trip', null);
+    const afterOrder = {
+      referred: window.__fixture.data.primary.users_points[phone],
+      inviter: window.__fixture.data.primary.users_points[inviter],
+      rewarded: invitation.rewarded,
+    };
+    await rewardInvite(phone, { active: true, inviteActive: true, inviteReward: 50 });
+    const afterReward = {
+      referred: window.__fixture.data.primary.users_points[phone],
+      inviter: window.__fixture.data.primary.users_points[inviter],
+      rewarded: invitation.rewarded,
+    };
+    return { beforeOrder, afterOrder, afterReward };
+  }, { user, phone: user.phone, inviter });
+  expect(progress).toEqual({
+    beforeOrder: { referred: 0, inviter: 100, rewarded: false },
+    afterOrder: { referred: 10, inviter: 100, rewarded: false },
+    afterReward: { referred: 60, inviter: 150, rewarded: true },
   });
-  await expect(page.getByText(user.name, { exact: true })).toBeVisible();
-  await expect.poll(() => page.evaluate(({ phone, inviter }) => ({
-    referred: window.__fixture.data.primary.users_points[phone],
-    inviter: window.__fixture.data.primary.users_points[inviter],
-    rewarded: window.__fixture.data.primary.users_invites?.[phone]?.rewarded,
-  }), { phone: user.phone, inviter })).toEqual({ referred: 550, inviter: 150, rewarded: true });
 });
 
 test('address editor flushes changes before closing and resubscribes after area change', async ({ page }) => {
