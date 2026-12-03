@@ -42,6 +42,14 @@ npm run test:e2e # اختبارات المتصفح بعد البناء وتثب�
 
 إعدادات Firebase الحالية محفوظة، مع الاحتفاظ بمسارات البيانات ومفاتيح جلسة المستخدم القديمة. لتغيير المشروعين، انسخ [.env.example](./.env.example) إلى `.env.local` وعدّل القيم ثم أعد تشغيل خادم التطوير. صلاحيات البيانات يحددها Firebase Security Rules؛ تسجيل الرقم وموافقة الإدارة يستخدمان التدفق الموجود في المشروع الأصلي.
 
+## إشعارات الطلبات للسائقين
+
+إرسال إشعار الطلب الجديد يعمل من Cloud Function في مستودع [Driver-TEER](https://github.com/11xO/Driver-TEER)، وليس من متصفح العميل؛ لذلك لا يوضع مفتاح OneSignal REST في هذا التطبيق أو في أي متغير `VITE_`. عند إنشاء طلب بحالة `ready_for_driver`، يحدد الخادم السائقين المسجلين في منطقة العميل والمؤهلين لنوع الطلب، ثم يرسل إلى اشتراكاتهم المسجلة بمعرّف OneSignal الخارجي.
+
+راجع [دليل نشر واختبار الإشعارات](https://github.com/11xO/Driver-TEER/blob/main/functions/README.md) لإعداد مفتاح الخادم، نشر Cloud Function، تفعيل إشعارات السائقين، واختبار النقر إلى الطلب.
+
+لاختبار اتصال OneSignal يدوياً دون إرسال بيانات رحلة إلى GitHub Actions، شغّل [onesignal-test-push.yml](./.github/workflows/onesignal-test-push.yml) عبر **Actions → Send OneSignal test push → Run workflow**. أضف `ONESIGNAL_REST_API_KEY` إلى Repository Actions secrets، وضع جهاز الاختبار في شريحة `Test Users` في OneSignal. هذا الاختبار يرسل رسالة ثابتة فقط؛ الإشعارات الحقيقية بتفاصيل الرحلة تظل عبر Cloud Function في Firebase.
+
 ## التشغيل كتطبيق
 
 ارفع محتويات [dist](./dist) بعد البناء على استضافة HTTPS. يدعم البناء المسارات الفرعية، والتشغيل بملء نافذة مستقلة، واختصار «طلباتي»، وأيقونات WebP لتطبيق Android وiOS. على Android استخدم «تثبيت التطبيق»، وعلى iPhone اختر «إضافة إلى الشاشة الرئيسية» من قائمة المشاركة.
