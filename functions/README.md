@@ -11,10 +11,10 @@
    npm install --prefix functions
    ```
 
-3. أنشئ `functions/.env.family-4ff2a` محلياً، واضبط `APP_ORIGIN` على عنوان HTTPS الفعلي لتطبيق Teer، مثل:
+3. أنشئ `functions/.env.family-4ff2a` محلياً، واضبط `APP_ORIGIN` على رابط HTTPS الأساسي لتطبيق Teer. أدرج مسار المشروع عند النشر على GitHub Pages:
 
    ```dotenv
-   APP_ORIGIN=https://your-domain.example
+   APP_ORIGIN=https://11xo.github.io/TEER/
    ```
 
 4. انشر إلى مشروع قاعدة الطلبات:

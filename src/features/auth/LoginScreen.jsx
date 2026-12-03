@@ -37,7 +37,7 @@ export default function LoginScreen() {
       const pending = await registerAccount(data);
       if (pending && popup) popup.location.replace(whatsappUrl(support, registrationMessage(pending)));
       else popup?.close();
-      if (pending && !popup && !WHATSAPP_VERIFICATION_ENABLED) toast('طلبك اتسجل، اضغط «افتح الواتساب تاني» لإرسال الرسالة', 'info');
+      if (pending && !popup) toast(WHATSAPP_VERIFICATION_ENABLED ? 'تم تأكيد رقمك، وطلب التسجيل في انتظار مراجعة الإدارة' : 'طلبك اتسجل، اضغط «افتح الواتساب تاني» لإرسال الرسالة', 'info');
     } catch (error) { popup?.close(); throw error; }
   }
   async function submit(data) {
@@ -80,16 +80,16 @@ export default function LoginScreen() {
   const errors = form.formState.errors;
   return <>
     <div className="login-screen" id="loginSection"><div className="login-bg-decor"><div className="login-bg-orb orb-1" /><div className="login-bg-orb orb-2" /></div><div className="login-card">
-      <div className="login-logo-wrap"><div className="login-logo-bg" /><img src="./logo.webp" alt="Teer" className="login-logo" /></div><div className="login-title">{challenge ? 'كود التحقق' : 'أهلاً بيك 👋'}</div>
+      <div className="login-logo-wrap"><div className="login-logo-bg" /><img src="./teer-logo.webp" alt="teer" className="login-logo" /></div><div className="login-title">{challenge ? 'تأكيد رقم واتساب' : 'أهلاً بيك 👋'}</div>
       {challenge ? <VerificationCodeForm key={challenge.challengeId} challenge={challenge} verification={verification} onVerified={() => { rememberVerifiedPhone(profile.phone); saveLastLoginProfile(profile); completeRegistration(profile); }} onResend={resend} onBack={() => { verification.reset(); setChallenge(null); setProfile(null); setError(null); }} submitting={registrationSubmitting} error={error} /> : <ApiForm form={form} onSubmit={submit}>
-        <div className="login-sub">سجل بياناتك وابدأ في 30 ثانية</div>
+        <div className="login-sub">سجل بياناتك وابدأ في 30 ثانية</div>{WHATSAPP_VERIFICATION_ENABLED && <div className="form-step-label">الخطوة 1 من 2 — بياناتك</div>}
         <div className="inp-wrap"><input {...form.register('name')} type="text" id="uNameInput" placeholder="اسمك الكامل" aria-label="اسمك الكامل" autoComplete="name" aria-invalid={Boolean(errors.name)} /><Icon name="fa-user" /></div><FieldError error={errors.name} />
         <div className="inp-wrap"><input {...form.register('phone')} type="tel" id="uPhoneInput" placeholder="رقم موبايلك (11 رقم)" aria-label="رقم موبايلك" autoComplete="tel" inputMode="tel" maxLength={11} aria-invalid={Boolean(errors.phone)} /><Icon name="fa-mobile-alt" /></div><FieldError error={errors.phone} />
         <div className="inp-wrap"><button type="button" className={`area-trigger-btn ${area ? 'filled' : ''}`} onClick={() => setPicker(true)} aria-invalid={Boolean(errors.area)}><span>{area ? `📍 ${area}` : '📍 اختر منطقتك...'}</span></button><Icon name="fa-map-marker-alt" style={{ position: 'absolute', right: 18, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontSize: 15, pointerEvents: 'none' }} /></div><FieldError error={errors.area} />
         {enabled(settings.value?.inviteActive) && <div className="inp-wrap"><input {...form.register('inviteCode')} type="text" placeholder="🎁 كود دعوة صاحبك (اختياري)" aria-label="كود دعوة صاحبك (اختياري)" style={{ textTransform: 'uppercase' }} /><Icon name="fa-gift" /></div>}<FieldError error={errors.inviteCode || error} />
         <button type="submit" className={`btn-whatsapp ${loading ? 'loading' : ''}`} disabled={loading}><Icon name={loading ? 'fa-spinner fa-spin' : 'fa-whatsapp'} brand={!loading} /><span>{loading ? 'جاري الإرسال...' : WHATSAPP_VERIFICATION_ENABLED ? 'إرسال كود التحقق' : 'أرسل على واتساب للتسجيل'}</span></button>
       </ApiForm>}
-      <div className="login-security">🔒 بياناتك آمنة ومشفرة<br /><span style={{ fontSize: 10 }}>{WHATSAPP_VERIFICATION_ENABLED ? 'أكد رقمك بالكود المرسل على واتساب للدخول مباشرةً' : 'سيتم مراجعة طلبك خلال دقائق'}</span></div>
+      <div className="login-security">🔒 بياناتك آمنة ومشفرة<br /><span style={{ fontSize: 10 }}>{WHATSAPP_VERIFICATION_ENABLED ? 'أكد رقمك بكود واتساب، وبعدها فريقنا يراجع الطلب' : 'سيتم مراجعة طلبك خلال دقائق'}</span></div>
     </div></div>
     {picker && <AreaPicker value={area} onSelect={(next) => { form.setValue('area', next, { shouldValidate: true }); setPicker(false); }} onClose={() => setPicker(false)} />}
   </>;

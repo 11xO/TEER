@@ -47,7 +47,7 @@ npm run dev
 | --- | --- |
 | React Hook Form وZod | [schemas](../src/api/schemas.js)، [عناصر النماذج](../src/api/forms.jsx)، التسجيل ونماذج الخدمات. |
 | Dynamic Forms | وصف حقول المرسل والمستلم وظهورها حسب الخدمة، مع Schema مناسبة لكل نوع. |
-| Multi-Step Forms | عند تفعيل التحقق الحقيقي: بيانات التسجيل ← كود واتساب ← دخول مباشر بعد تأكيد الرقم؛ وعند تعطيله يبقى تدفق التسجيل وموافقة الإدارة القديم. |
+| Multi-Step Forms | بيانات التسجيل ← كود واتساب عند تفعيله ← انتظار مراجعة الإدارة قبل الدخول. |
 | REST وRequest Cancellation | [http](../src/api/http.js): JSON وCookies وAbortController ومهلة الاتصال؛ إلغاء تحقق معلّق عند مغادرة النموذج. |
 | Loading / Error / Empty | حالات التحميل والخطأ والفراغ ورسائل الحقول، مع تعطيل الإرسال المتكرر. |
 | Pagination / Filtering / Search | [collection](../src/api/collection.js) وصفحة الطلبات؛ التصفية والبحث يسبقان تقسيم النتائج إلى صفحات. التقسيم في العميل لأن مصدر الطلبات الحالي Firebase. |

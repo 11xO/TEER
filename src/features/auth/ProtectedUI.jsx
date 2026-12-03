@@ -10,12 +10,12 @@ import { isRememberedVerifiedPhone, rememberVerifiedPhone } from '../../services
 import { LOCAL_TEST_OTP_ENABLED } from '../../api/schemas.js';
 
 export default function ProtectedUI({ children }) {
-  const { user, pending, verificationSession, support } = useApp();
+  const { user, preview, pending, verificationSession, support } = useApp();
   const verification = useVerification();
   const [challenge, setChallenge] = useState(null);
   const [error, setError] = useState(null);
   const phone = user?.phone || (pending?.status === 'approved' ? pending.phone : null);
-  if (!WHATSAPP_VERIFICATION_ENABLED || !phone) return children;
+  if (!WHATSAPP_VERIFICATION_ENABLED || !phone || preview) return children;
   if (LOCAL_TEST_OTP_ENABLED && isRememberedVerifiedPhone(phone)) return children;
   if (verificationSession.isPending) return <Loader message="جاري التحقق من الجلسة..." />;
   if (verificationSession.isError) return <div className="waiting-screen"><div className="waiting-card"><p className="waiting-desc">تعذر التحقق من الجلسة. تأكد من اتصالك.</p><button className="btn-main" onClick={() => verificationSession.refetch()}>إعادة المحاولة</button></div></div>;
@@ -31,7 +31,7 @@ export default function ProtectedUI({ children }) {
       if (error.name !== 'AbortError') setError(error.message);
     }
   }
-  return <div className="login-screen"><div className="login-card"><div className="login-logo-wrap"><div className="login-logo-bg" /><img src="./logo.webp" alt="Teer" className="login-logo" /></div><div className="login-title">كود التحقق</div>
-    {challenge ? <VerificationCodeForm challenge={challenge} verification={verification} onVerified={() => { rememberVerifiedPhone(phone); verificationSession.refetch(); }} onResend={send} onBack={() => { verification.reset(); setChallenge(null); setError(null); }} error={error} /> : <><div className="login-sub">افتح واتساب وابعت هترسل الكود لك<br /><b dir="ltr">{phone}</b></div><FieldError error={error} /><button className="btn-whatsapp" disabled={verification.sendMutation.isPending} onClick={send}><Icon name={verification.sendMutation.isPending ? 'fa-spinner fa-spin' : 'fa-whatsapp'} brand={!verification.sendMutation.isPending} /> إرسال كود التحقق على واتساب</button></>}
+  return <div className="login-screen"><div className="login-card"><div className="login-logo-wrap"><div className="login-logo-bg" /><img src="./teer-logo.webp" alt="teer" className="login-logo" /></div><div className="login-title">تأكيد رقم واتساب</div>
+    {challenge ? <VerificationCodeForm challenge={challenge} verification={verification} onVerified={() => { rememberVerifiedPhone(phone); verificationSession.refetch(); }} onResend={send} onBack={() => { verification.reset(); setChallenge(null); setError(null); }} error={error} /> : <><div className="login-sub">أكد رقمك عشان تقدر تستخدم حسابك<br /><b dir="ltr">{phone}</b></div><FieldError error={error} /><button className="btn-whatsapp" disabled={verification.sendMutation.isPending} onClick={send}><Icon name={verification.sendMutation.isPending ? 'fa-spinner fa-spin' : 'fa-whatsapp'} brand={!verification.sendMutation.isPending} /> إرسال كود التحقق</button></>}
   </div></div>;
 }

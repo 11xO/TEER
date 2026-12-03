@@ -18,7 +18,7 @@ test('rewards show previously used fakka cards in history', async ({ page }) => 
 test('mobile layout, full-discount trip, failed-write retry, and coupon consumption', async ({ page }, info) => {
   const errors = []; page.on('pageerror', (error) => errors.push(error.message));
   await setup(page, { discounts: { coupon: false, amount: 20, amountCost: 50 } });
-  await expect(page.getByText(user.name, { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('user_phone'))).toBe(phone);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('mobile-home.png') });
   await page.getByRole('button', { name: 'توك توك مشوار' }).click();
@@ -74,6 +74,71 @@ test('shipping and current orders update independently, active orders cannot be 
   expect(await page.evaluate(({ phone }) => window.__fixture.data.primary.users_points[phone], { phone })).toBe(490);
 });
 
+test('cancelling an order restores its weekly challenge progress and earned points', async ({ page }) => {
+  await setup(page);
+  const progress = await page.evaluate(async ({ user, phone }) => {
+    const { placeOrder, cancelCustomerOrder } = await import('/src/api/orders.js');
+    const order = await placeOrder({ type: 'مشوار', orderType: 'trip', status: 'ready_for_driver', price: 15, deliveryFee: 15 },
+      user, { active: true, pointsPerOrder: 10, challengeActive: true }, {}, 'trip', null);
+    const challengePath = `users_challenges/${phone}/${order.challengeWeek}/ordersCount`;
+    const readPath = (path) => path.split('/').reduce((value, key) => value?.[key], window.__fixture.data.primary) || 0;
+    const afterOrder = { count: readPath(challengePath), points: readPath(`users_points/${phone}`) };
+    await cancelCustomerOrder(order.id, phone);
+    const afterCancel = { count: readPath(challengePath), points: readPath(`users_points/${phone}`) };
+    await window.__fixture.write(challengePath, 1);
+    await window.__fixture.write(`users_points/${phone}`, 510);
+    await window.__fixture.write('orders/legacy', { phone, status: 'ready_for_driver', pointsEarned: 10, time: Date.now() });
+    await cancelCustomerOrder('legacy', phone);
+    const afterLegacyCancel = { count: readPath(challengePath), points: readPath(`users_points/${phone}`) };
+    return { afterOrder, afterCancel, afterLegacyCancel };
+  }, { user, phone });
+  expect(progress).toEqual({
+    afterOrder: { count: 1, points: 510 },
+    afterCancel: { count: 0, points: 500 },
+    afterLegacyCancel: { count: 0, points: 500 },
+  });
+});
+
+test('a valid referral code stays unrewarded until the first order', async ({ page }) => {
+  test.setTimeout(60_000);
+  const data = fixtureData();
+  const inviter = '01222222222';
+  data.primary.invite_codes.MISH2222 = inviter;
+  delete data.primary.users_points[user.phone];
+  data.primary.users_invites = { [user.phone]: { code: 'MISH2222', inviter, usedAt: Date.now(), rewarded: false } };
+  data.primary.users_points[inviter] = 100;
+  await setup(page, { data });
+
+  const progress = await page.evaluate(async ({ user, phone, inviter }) => {
+    const { placeOrder, rewardInvite } = await import('/TEER/src/api/orders.js');
+    const invitation = window.__fixture.data.primary.users_invites[phone];
+    const beforeOrder = {
+      referred: Number(window.__fixture.data.primary.users_points[phone] || 0),
+      inviter: window.__fixture.data.primary.users_points[inviter],
+      rewarded: invitation.rewarded,
+    };
+    await placeOrder({ type: 'مشوار', orderType: 'trip', status: 'ready_for_driver', price: 15, deliveryFee: 15 },
+      user, { active: true, pointsPerOrder: 10, inviteActive: true, inviteReward: 50 }, {}, 'trip', null);
+    const afterOrder = {
+      referred: window.__fixture.data.primary.users_points[phone],
+      inviter: window.__fixture.data.primary.users_points[inviter],
+      rewarded: invitation.rewarded,
+    };
+    await rewardInvite(phone, { active: true, inviteActive: true, inviteReward: 50 });
+    const afterReward = {
+      referred: window.__fixture.data.primary.users_points[phone],
+      inviter: window.__fixture.data.primary.users_points[inviter],
+      rewarded: invitation.rewarded,
+    };
+    return { beforeOrder, afterOrder, afterReward };
+  }, { user, phone: user.phone, inviter });
+  expect(progress).toEqual({
+    beforeOrder: { referred: 0, inviter: 100, rewarded: false },
+    afterOrder: { referred: 10, inviter: 100, rewarded: false },
+    afterReward: { referred: 60, inviter: 150, rewarded: true },
+  });
+});
+
 test('address editor flushes changes before closing and resubscribes after area change', async ({ page }) => {
   await setup(page);
   await page.getByRole('button', { name: 'تعديل العنوان', exact: true }).click();
@@ -112,7 +177,11 @@ test('production PWA caches bundled fonts, icons, and shell for offline restart'
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
   expect(manifest).toMatchObject({ display: 'standalone', lang: 'ar', dir: 'rtl' });
-  for (const icon of manifest.icons) expect((await page.request.get('http://localhost:4174/' + icon.src.replace('./', ''))).ok()).toBe(true);
+  const icons = await page.evaluate(async (manifestIcons) => Promise.all(manifestIcons.map(async (icon) => {
+    const response = await fetch(new URL(icon.src, location.href));
+    return { ok: response.ok, type: response.headers.get('content-type') };
+  })), manifest.icons);
+  expect(icons.every((icon) => icon.ok && icon.type === 'image/webp')).toBe(true);
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByLabel('اسمك الكامل')).toBeVisible();

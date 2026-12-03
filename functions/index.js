@@ -9,11 +9,12 @@ if (!getApps().length) initializeApp();
 function appUrls() {
   let base;
   try { base = new URL(process.env.APP_ORIGIN); }
-  catch { throw new Error('APP_ORIGIN must be set to the HTTPS origin of the customer app.'); }
-  if (base.protocol !== 'https:' || base.username || base.password) throw new Error('APP_ORIGIN must be a valid HTTPS origin.');
+  catch { throw new Error('APP_ORIGIN must be set to the HTTPS base URL of the customer app.'); }
+  if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) throw new Error('APP_ORIGIN must be a valid HTTPS base URL.');
+  if (!base.pathname.endsWith('/')) base.pathname += '/';
   return {
-    icon: new URL('icons/logo-192.webp', base.origin + '/').href,
-    link: new URL('/#orders', base.origin).href,
+    icon: new URL('icons/logo-192.webp', base).href,
+    link: new URL('#orders', base).href,
   };
 }
 

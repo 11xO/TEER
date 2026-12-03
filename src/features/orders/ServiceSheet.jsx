@@ -43,7 +43,7 @@ export default function ServiceSheet({ service, onClose }) {
   const readerRef = useRef(null);
   const change = (name) => (value) => form.setValue(name, value, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
   const configs = {
-    mishwar: ['طلب مشوار', 'توك توك لباب البيت',     <img key="tuktuk" src="./tuktuk.webp" alt="توك توك" style={{ width: '160%', height: '160%', objectFit: 'cover', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)' }} />, '#8b5cf6,#7c3aed'],
+    mishwar: ['طلب مشوار', 'توك توك لباب البيت', <img key="tuktuk" src="./tuktuk.webp" alt="توك توك" style={{ width: '160%', height: '160%', objectFit: 'cover', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)' }} />, '#8b5cf6,#7c3aed'],
     pharma: ['توصيل صيدلية', 'دوا لباب البيت', 'fa-pills', '#06b6d4,#0891b2'],
     vegetables: ['توصيل خضار', 'طازة كل يوم', 'fa-carrot', '#10b981,#059669'],
     custom: ['✨ اطلب أي حاجة', 'هاتلي أي حاجة', 'fa-magic', '#a855f7,#7c3aed'],
@@ -62,8 +62,34 @@ export default function ServiceSheet({ service, onClose }) {
     if (file.size > 8 * 1024 * 1024) { toast('الصورة كبيرة!', 'error'); return; }
     const reader = new FileReader(); readerRef.current = reader;
     setReading(true);
-    reader.onload = () => { setRx(String(reader.result)); setReading(false); };
-    reader.onerror = () => { setReading(false); toast('تعذر قراءة الصورة', 'error'); };
+    reader.onload = () => {
+      const image = new Image();
+      image.onload = () => {
+        if (!mounted.current) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d');
+        if (!context) { setReading(false); toast('تعذر تحويل الصورة إلى WebP', 'error'); return; }
+        try {
+          context.drawImage(image, 0, 0);
+          canvas.toBlob((blob) => {
+            if (!mounted.current) return;
+            if (!blob || blob.type !== 'image/webp') { setReading(false); toast('تعذر تحويل الصورة إلى WebP', 'error'); return; }
+            const webpReader = new FileReader(); readerRef.current = webpReader;
+            webpReader.onload = () => { if (mounted.current) { setRx(String(webpReader.result)); setReading(false); } };
+            webpReader.onerror = () => { if (mounted.current) { setReading(false); toast('تعذر قراءة الصورة المحولة', 'error'); } };
+            webpReader.readAsDataURL(blob);
+          }, 'image/webp', 0.9);
+        } catch {
+          setReading(false);
+          toast('تعذر تحويل الصورة إلى WebP', 'error');
+        }
+      };
+      image.onerror = () => { if (mounted.current) { setReading(false); toast('تعذر فتح الصورة', 'error'); } };
+      image.src = String(reader.result);
+    };
+    reader.onerror = () => { if (mounted.current) { setReading(false); toast('تعذر قراءة الصورة', 'error'); } };
     reader.readAsDataURL(file);
   }
   function numberedLine(event) {

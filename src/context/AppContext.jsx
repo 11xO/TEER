@@ -143,7 +143,7 @@ export function AppProvider({ children }) {
       setService(null); setCelebration((value) => value + 1);
       setSuccess({ message: data.isShipping ? '✅ تم إنشاء شحنتك!' : order.pointsEarned ? `تم إرسال طلبك، وكسبت ${order.pointsEarned} نقطة! 🎁` : 'تم إرسال طلبك', trackingCode: data.trackingCode });
       navigate(data.isShipping ? 'shipping' : 'orders');
-      rewardInvite(phone, rewards).catch(() => {});
+      rewardInvite(phone, rewards).catch((error) => console.error('Invite reward failed after order', error));
       return true;
     } catch (error) { console.error('Order failed', error); toast('تعذر إرسال الطلب، حاول تاني', 'error'); return false; }
     finally { operation.current = false; }

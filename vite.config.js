@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
 export default defineConfig({
-  base: './',
+  base: '/TEER/',
   server: { proxy: { '/api': { target: 'http://127.0.0.1:3001', changeOrigin: false, ws: true } } },
   build: { rollupOptions: { output: { manualChunks(id) {
     if (!id.includes('/node_modules/')) return undefined;
@@ -14,7 +15,7 @@ export default defineConfig({
   } } } },
   plugins: [react(), VitePWA({
     strategies: 'injectManifest', srcDir: 'src', filename: 'sw.js', registerType: 'autoUpdate', injectRegister: null,
-    includeAssets: ['logo.webp', 'tuktuk.webp', 'icons/*.webp'],
+    includeAssets: ['logo.webp', 'teer-logo.webp', 'tuktuk.webp', 'icons/*.webp'],
     manifest: {
       id: './', name: 'Teer | خدمات ذكية', short_name: 'Teer', description: 'خدمات توصيل ذكية لباب بيتك',
       lang: 'ar', dir: 'rtl', start_url: './', scope: './', display: 'standalone', orientation: 'portrait', background_color: '#f8fafc', theme_color: '#8b5cf6', categories: ['shopping', 'food', 'utilities'],
