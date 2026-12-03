@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateDiscount, earnedPoints, visibleOrders } from '../src/utils/orders.js';
 import { withinWorkHours, validPhone, whatsappUrl, escapeText } from '../src/utils/format.js';
+import { buildNewOrderNotification } from '../src/api/notifications.js';
 
 test('market coupon removes only delivery while preserving original price', () => {
   const result = calculateDiscount({ price: 125, originalPrice: 125, deliveryFee: 25 }, { coupon: true, amount: 99 }, 'delivery');
@@ -52,4 +53,16 @@ test('registration phone validation and Egyptian WhatsApp number formatting', ()
 });
 test('user text remains escaped in stored order details', () => {
   assert.equal(escapeText('<script>"x"</script>'), '&lt;script&gt;&quot;x&quot;&lt;/script&gt;');
+});
+test('new order notification includes pickup and delivery locations', () => {
+  const notification = buildNewOrderNotification({
+    isShipping: true,
+    fromAddr: 'شارع الاستلام',
+    toAddr: 'شارع التسليم',
+  });
+  assert.equal(notification.title, 'تم إنشاء طلب جديد');
+  assert.equal(notification.pickupLocation, 'شارع الاستلام');
+  assert.equal(notification.deliveryLocation, 'شارع التسليم');
+  assert.match(notification.body, /موقع الاستلام: شارع الاستلام/);
+  assert.match(notification.body, /موقع التوصيل: شارع التسليم/);
 });

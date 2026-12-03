@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDatabaseValue } from '../../hooks/useDatabaseValue.js';
 import { create, findByPhone, patch, read, saveProfile, write } from '../../api/firebase.js';
-import { isRememberedVerifiedPhone, persistUser, storage, storedUser } from '../../services/storage.js';
+import { persistUser, storage, storedUser } from '../../services/storage.js';
 import { entries, validPhone } from '../../utils/format.js';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { WHATSAPP_VERIFICATION_ENABLED } from '../../api/http.js';
@@ -9,7 +9,6 @@ import { getSession, logoutSession } from '../../api/whatsappVerification.js';
 import { useSession } from '../../api/useSession.js';
 import { useApiRealtime } from '../../api/realtime.js';
 import { clearPrivateSession } from '../../api/queryClient.js';
-import { LOCAL_TEST_OTP_ENABLED } from '../../api/schemas.js';
 
 export function useAuth(toast) {
   const [user, setUser] = useState(storedUser);
@@ -42,7 +41,7 @@ export function useAuth(toast) {
     const isCurrent = () => revision === authRevision.current && isActive();
     if (!isCurrent()) return;
     const phone = String(data.phone).replace(/\D/g, '');
-    if (WHATSAPP_VERIFICATION_ENABLED && !(LOCAL_TEST_OTP_ENABLED && isRememberedVerifiedPhone(phone))) {
+    if (WHATSAPP_VERIFICATION_ENABLED) {
       const verified = await getSession();
       if (!isCurrent()) return;
       if (!verified?.verified || verified.phone !== phone) throw new Error('محتاج تأكيد رقم واتساب الأول');
@@ -120,7 +119,7 @@ export function useAuth(toast) {
       const inviter = await read(`invite_codes/${inviteCode}`);
       if (!inviter || inviter === String(data.phone).replace(/\D/g, '')) throw new Error('كود الدعوة غير صحيح');
     }
-    if (WHATSAPP_VERIFICATION_ENABLED && !(LOCAL_TEST_OTP_ENABLED && isRememberedVerifiedPhone(data.phone))) {
+    if (WHATSAPP_VERIFICATION_ENABLED) {
       const verified = await getSession();
       if (!verified?.verified || verified.phone !== data.phone) throw new Error('محتاج تأكيد رقم واتساب الأول');
     }

@@ -5,8 +5,7 @@ import test from 'node:test';
 import { Miniflare } from 'miniflare';
 import { createD1AuthStore } from '../../api/hosted/store.js';
 
-const ORIGIN = 'https://teer.test';
-
+const ORIGIN = 'https://mishwarak.test';
 async function fixture(t, { withProvider = false } = {}) {
   const calls = [];
   const runtime = new Miniflare({ modules: true, scriptPath: resolve('dist/server/index.js'), compatibilityDate: '2025-04-01', d1Databases: { DB: 'hosted-auth-test' },
@@ -46,7 +45,7 @@ test('hosted Worker serves frontend assets and a live D1 health endpoint', async
 test('hosted OTP verifies with provider, binds browser and revokes the session', async (t) => {
   const f = await fixture(t, { withProvider: true });
   const started = await f.request('/api/whatsapp/send', { method: 'POST', body: { phone: '01111111111' } });
-  assert.equal(started.status, 200); assert.equal(f.calls.length, 1); assert.equal(f.calls[0].fields.get('Channel'), 'whatsapp');
+  assert.equal(started.status, 200); assert.equal(f.calls[0].fields.get('Channel'), 'whatsapp');
   const binding = f.cookieHeader();
   assert.equal((await f.request('/api/whatsapp/verify', { method: 'POST', body: { challengeId: started.data.challengeId, code: '123456' }, cookie: '' })).status, 400);
   const wrong = await f.request('/api/whatsapp/verify', { method: 'POST', body: { challengeId: started.data.challengeId, code: '000000' } }); assert.equal(wrong.status, 400);

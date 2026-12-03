@@ -1,6 +1,7 @@
 import { create, increment, newKey, patch, read, transaction } from './firebase.js';
 import { calculateDiscount, earnedPoints } from '../utils/orders.js';
 import { formatTime, weekKey } from '../utils/format.js';
+import { buildNewOrderNotification, sendExternalNotification } from './notifications.js';
 
 export async function placeOrder(data, user, settings, discounts, kind, challenge) {
   const now = new Date();
@@ -13,11 +14,25 @@ export async function placeOrder(data, user, settings, discounts, kind, challeng
   const order = { ...data, ...discount, commission: (data.orderType === 'market' ? Math.max(0, Number(data.deliveryFee) - discount.discountAmount) : discount.price) * commissionRate,
     name: user.name, customerName: user.name, phone: user.phone, customerPhone: user.phone,
     customerArea: user.area, time: now.getTime(), orderTimeString: formatTime(`${now.getHours()}:${now.getMinutes()}`), pointsEarned, challengeCounted, challengeWeek };
-  const updates = { [`orders/${id}`]: order };
+  const notification = buildNewOrderNotification({ ...order, id });
+  const updates = {
+    [`orders/${id}`]: order,
+    [`external_notifications/${user.phone}/${id}`]: {
+      ...notification,
+      id,
+      orderId: id,
+      pickupLocation: notification.pickupLocation,
+      deliveryLocation: notification.deliveryLocation,
+      createdAt: now.getTime(),
+      read: false,
+    },
+  };
   if (pointsEarned) updates[`users_points/${user.phone}`] = increment(pointsEarned);
   if (challengeCounted) updates[`users_challenges/${user.phone}/${challengeWeek}/ordersCount`] = increment(1);
   await patch('/', updates);
-  return { ...order, id };
+  const createdOrder = { ...order, id };
+  sendExternalNotification(createdOrder, notification);
+  return createdOrder;
 }
 
 export async function cancelCustomerOrder(id, phone) {
