@@ -11,6 +11,17 @@ self.addEventListener('activate', (event) => event.waitUntil((async () => {
   await self.clients.claim();
 })()));
 self.addEventListener('message', (event) => { if (event.data?.type === 'SKIP_WAITING') self.skipWaiting(); });
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'SHOW_EXTERNAL_NOTIFICATION') return;
+  const notification = event.data.notification;
+  if (!notification || typeof notification !== 'object') return;
+  const icon = new URL(typeof notification.icon === 'string' ? notification.icon : 'icons/logo-192.webp', appScope).href;
+  event.waitUntil(self.registration.showNotification('تم إنشاء طلب جديد', {
+    ...notification,
+    icon,
+    badge: icon,
+  }));
+});
 function safeNotificationURL(value) {
   try { const target = new URL(typeof value === 'string' ? value : appScope, appScope); if (target.origin === self.location.origin) return target.href; } catch { /* Fall back to the app. */ }
   return appScope;
