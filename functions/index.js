@@ -23,7 +23,9 @@ export const notifyDriversOnOrder = onValueCreated({
   instance: 'family-4ff2a-default-rtdb',
 }, async (event) => {
   const order = event.data.val();
-  if (order?.status !== 'ready_for_driver') return;
+  // New orders are delivered directly through driver_notifications/{area}.
+  // Keep this function as a no-op for backward-compatible deployments.
+  if (order?.status !== 'ready_for_driver' || order.directNotification === true) return;
 
   const notification = buildOrderNotification(order);
   if (!notification) {

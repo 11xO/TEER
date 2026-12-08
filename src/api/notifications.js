@@ -53,3 +53,18 @@ export async function sendExternalNotification(order, notification = buildNewOrd
     return false;
   }
 }
+import { request } from './http.js';
+
+
+export function sendDriverOrderPush(order, notification = buildNewOrderNotification(order)) {
+  return request('/notifications/driver-order', {
+    method: 'POST',
+    body: {
+      area: String(order.customerArea || order.area || '').trim(),
+      orderId: String(order.id),
+      title: notification.title,
+      body: notification.body,
+      url: `${location.origin}${location.pathname}#orders`,
+    },
+  });
+}

@@ -1,0 +1,8 @@
+{
+  "appId": "com.teer.customer",
+  "appName": "TEER",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

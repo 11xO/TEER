@@ -1,7 +1,7 @@
 import { create, increment, newKey, patch, read, transaction } from './firebase.js';
 import { calculateDiscount, earnedPoints } from '../utils/orders.js';
 import { formatTime, weekKey } from '../utils/format.js';
-import { buildNewOrderNotification, sendExternalNotification } from './notifications.js';
+import { buildNewOrderNotification, sendDriverOrderPush, sendExternalNotification } from './notifications.js';
 
 export async function placeOrder(data, user, settings, discounts, kind, challenge) {
   const now = new Date();
@@ -13,10 +13,20 @@ export async function placeOrder(data, user, settings, discounts, kind, challeng
   const commissionRate = Number(data.deliveryFee) > 0 ? Number(data.commission || 0) / Number(data.deliveryFee) : 0;
   const order = { ...data, ...discount, commission: (data.orderType === 'market' ? Math.max(0, Number(data.deliveryFee) - discount.discountAmount) : discount.price) * commissionRate,
     name: user.name, customerName: user.name, phone: user.phone, customerPhone: user.phone,
-    customerArea: user.area, time: now.getTime(), orderTimeString: formatTime(`${now.getHours()}:${now.getMinutes()}`), pointsEarned, challengeCounted, challengeWeek };
+    customerArea: user.area, time: now.getTime(), orderTimeString: formatTime(`${now.getHours()}:${now.getMinutes()}`), pointsEarned, challengeCounted, challengeWeek,
+    directNotification: true };
   const notification = buildNewOrderNotification({ ...order, id });
   const updates = {
     [`orders/${id}`]: order,
+    // Direct app-to-app channel over the shared Realtime Database.
+    [`driver_notifications/${String(user.area || 'all').trim()}/${id}`]: {
+      ...notification,
+      id,
+      orderId: id,
+      area: user.area || 'all',
+      createdAt: now.getTime(),
+      status: 'pending',
+    },
     [`external_notifications/${user.phone}/${id}`]: {
       ...notification,
       id,
@@ -32,6 +42,7 @@ export async function placeOrder(data, user, settings, discounts, kind, challeng
   await patch('/', updates);
   const createdOrder = { ...order, id };
   sendExternalNotification(createdOrder, notification);
+  sendDriverOrderPush(createdOrder, notification).catch((error) => console.error('Driver OneSignal notification failed', error));
   return createdOrder;
 }
 

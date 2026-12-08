@@ -2,10 +2,18 @@ import { randomUUID } from 'node:crypto';
 import express from 'express';
 import { z } from 'zod';
 import { AuthStoreError } from './store.js';
+import { sendDriverOrderPush } from './oneSignal.js';
 import { CHALLENGE_TTL_MS, SESSION_COOKIE_NAME, SESSION_TTL_MS, VERIFICATION_COOKIE_NAME, clearCookie, hashToken, isToken, newToken, readCookie, readSessionFromRequest, writeCookie } from './sessions.js';
 const error = (code, status, message) => new AuthStoreError(code, status, message);
 const phonePayload = z.object({ phone: z.string().trim().regex(/^(?:01\d{9}|\+201\d{9})$/) }).strict();
 const codePayload = z.object({ challengeId: z.uuid(), code: z.string().regex(/^\d{6}$/) }).strict();
+const driverOrderNotificationPayload = z.object({
+  area: z.string().trim().min(1).max(100),
+  orderId: z.string().trim().min(1).max(200),
+  title: z.string().trim().min(1).max(120),
+  body: z.string().trim().min(1).max(500),
+  url: z.string().url().optional(),
+}).strict();
 export function normalizeEgyptianPhone(value) {
   if (typeof value !== 'string') return null;
   let local = value.trim(); if (local.startsWith('+20')) local = `0${local.slice(3)}`;
@@ -75,6 +83,15 @@ export function createApiApp({ env = process.env, provider, store, clock = Date.
     const session = readSessionFromRequest(request, store, clock());
     if (!session) throw error('UNAUTHENTICATED', 401, 'Phone verification is required.');
     response.json({ verified: true, ...session });
+  });
+  app.post('/api/notifications/driver-order', async (request, response) => {
+    const parsed = driverOrderNotificationPayload.safeParse(request.body);
+    if (!parsed.success) throw error('INVALID_NOTIFICATION', 400, 'Invalid driver notification payload.');
+    const now = clock();
+    store.takeRateLimit(`onesignal-ip:${request.ip || request.socket.remoteAddress || 'unknown'}`, 60, 3600000, now);
+    store.takeRateLimit(`onesignal-order:${parsed.data.orderId}`, 1, 86400000, now);
+    const result = await sendDriverOrderPush({ env, ...parsed.data });
+    response.status(202).json({ accepted: true, id: result.id || null });
   });
   app.delete('/api/session', (request, response) => {
     const token = readCookie(request, SESSION_COOKIE_NAME); if (isToken(token)) store.revokeSession(hashToken(token));
