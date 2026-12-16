@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import express from 'express';
 import { z } from 'zod';
 import { AuthStoreError } from './store.js';
-import { sendDriverOrderPush } from './oneSignal.js';
+import { sendDriverOrderPush } from './pushy.js';
 import { CHALLENGE_TTL_MS, SESSION_COOKIE_NAME, SESSION_TTL_MS, VERIFICATION_COOKIE_NAME, clearCookie, hashToken, isToken, newToken, readCookie, readSessionFromRequest, writeCookie } from './sessions.js';
 const error = (code, status, message) => new AuthStoreError(code, status, message);
 const phonePayload = z.object({ phone: z.string().trim().regex(/^(?:01\d{9}|\+201\d{9})$/) }).strict();
@@ -32,12 +32,30 @@ export function createApiApp({ env = process.env, provider, store, clock = Date.
   const configured = new URL(env.APP_ORIGIN || 'http://localhost:5173');
   if (!['http:', 'https:'].includes(configured.protocol) || production && configured.protocol !== 'https:') throw new Error('APP_ORIGIN must use HTTPS in production.');
   const origin = configured.origin;
+  const allowedOrigins = new Set([origin, ...String(env.API_ALLOWED_ORIGINS || '').split(',').map((value) => value.trim()).filter(Boolean)]);
+  for (const allowedOrigin of allowedOrigins) {
+    let parsedOrigin;
+    try { parsedOrigin = new URL(allowedOrigin); } catch { throw new Error('API_ALLOWED_ORIGINS must contain comma-separated origins.'); }
+    if (parsedOrigin.origin !== allowedOrigin || !['http:', 'https:'].includes(parsedOrigin.protocol) || production && parsedOrigin.protocol !== 'https:') throw new Error('API_ALLOWED_ORIGINS must contain valid origins (HTTPS in production).');
+  }
   const app = express(); let cleanupAt = 0;
   app.disable('x-powered-by');
   app.locals.auth = { origin, getSession: (request) => readSessionFromRequest(request, store, clock()) };
   app.use('/api', (request, response, next) => {
     response.set('Cache-Control', 'no-store'); response.set('X-Content-Type-Options', 'nosniff');
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) && request.get('origin') !== origin) { next(error('INVALID_ORIGIN', 403, 'Request origin is not allowed.')); return; }
+    const requestOrigin = request.get('origin');
+    if (requestOrigin && allowedOrigins.has(requestOrigin)) {
+      response.set('Access-Control-Allow-Origin', requestOrigin);
+      response.set('Access-Control-Allow-Credentials', 'true');
+      response.vary('Origin');
+    }
+    if (request.method === 'OPTIONS') {
+      if (!requestOrigin || !allowedOrigins.has(requestOrigin)) { next(error('INVALID_ORIGIN', 403, 'Request origin is not allowed.')); return; }
+      response.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      response.set('Access-Control-Allow-Headers', request.get('access-control-request-headers') || 'Accept, Content-Type');
+      response.status(204).end(); return;
+    }
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) && (!requestOrigin || !allowedOrigins.has(requestOrigin))) { next(error('INVALID_ORIGIN', 403, 'Request origin is not allowed.')); return; }
     try { const now = clock(); if (now >= cleanupAt) { store.cleanup(now); cleanupAt = now + 60000; } next(); } catch (error) { next(error); }
   });
   app.use('/api', express.json({ limit: '8kb', strict: true }));
@@ -88,8 +106,8 @@ export function createApiApp({ env = process.env, provider, store, clock = Date.
     const parsed = driverOrderNotificationPayload.safeParse(request.body);
     if (!parsed.success) throw error('INVALID_NOTIFICATION', 400, 'Invalid driver notification payload.');
     const now = clock();
-    store.takeRateLimit(`onesignal-ip:${request.ip || request.socket.remoteAddress || 'unknown'}`, 60, 3600000, now);
-    store.takeRateLimit(`onesignal-order:${parsed.data.orderId}`, 1, 86400000, now);
+    store.takeRateLimit(`pushy-ip:${request.ip || request.socket.remoteAddress || 'unknown'}`, 60, 3600000, now);
+    store.takeRateLimit(`pushy-order:${parsed.data.orderId}`, 1, 86400000, now);
     const result = await sendDriverOrderPush({ env, ...parsed.data });
     response.status(202).json({ accepted: true, id: result.id || null });
   });

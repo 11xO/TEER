@@ -1,0 +1,15 @@
+.git
+.github
+.vscode
+node_modules
+dist
+android
+coverage
+playwright-report
+test-results
+.env
+.env.*
+api/.env
+api/.data
+*.sqlite
+*.sqlite-*

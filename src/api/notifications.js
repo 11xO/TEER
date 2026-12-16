@@ -60,7 +60,7 @@ export function sendDriverOrderPush(order, notification = buildNewOrderNotificat
   return request('/notifications/driver-order', {
     method: 'POST',
     body: {
-      area: String(order.customerArea || order.area || '').trim(),
+      area: String(order.requestedDriverArea || order.customerArea || order.area || '').trim(),
       orderId: String(order.id),
       title: notification.title,
       body: notification.body,

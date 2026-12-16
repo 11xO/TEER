@@ -15,9 +15,10 @@
     "test:hosted": "node --test tests/hosted/*.test.js",
     "test:e2e": "playwright test",
     "android:add": "npx cap add android",
-    "android:sync": "npm run build && npx cap sync android",
-    "android:apk": "npm run android:sync && cd android && gradlew.bat assembleDebug",
-    "android:apk:release": "npm run android:sync && cd android && gradlew.bat assembleRelease"
+    "build:android": "vite build --base=./",
+    "android:sync": "npm run build:android && npx cap sync android",
+    "android:apk": "npm run android:sync && cd android && .\\gradlew.bat assembleDebug",
+    "android:apk:release": "npm run android:sync && cd android && .\\gradlew.bat assembleRelease"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",

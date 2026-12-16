@@ -13,7 +13,7 @@ export async function placeOrder(data, user, settings, discounts, kind, challeng
   const commissionRate = Number(data.deliveryFee) > 0 ? Number(data.commission || 0) / Number(data.deliveryFee) : 0;
   const order = { ...data, ...discount, commission: (data.orderType === 'market' ? Math.max(0, Number(data.deliveryFee) - discount.discountAmount) : discount.price) * commissionRate,
     name: user.name, customerName: user.name, phone: user.phone, customerPhone: user.phone,
-    customerArea: user.area, time: now.getTime(), orderTimeString: formatTime(`${now.getHours()}:${now.getMinutes()}`), pointsEarned, challengeCounted, challengeWeek,
+    customerArea: user.area, ...(kind === 'trip' ? { requestedDriverArea: user.area } : {}), time: now.getTime(), orderTimeString: formatTime(`${now.getHours()}:${now.getMinutes()}`), pointsEarned, challengeCounted, challengeWeek,
     directNotification: true };
   const notification = buildNewOrderNotification({ ...order, id });
   const updates = {

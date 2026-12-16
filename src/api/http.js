@@ -18,11 +18,11 @@ export class ApiError extends Error {
 export function resolveApiUrl(path) {
   if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//') || /[\\#]/.test(path) || [...path].some((char) => char.charCodeAt(0) < 32)) throw new ApiError(0, 'INVALID_API_URL', 'مسار الخدمة غير صالح.');
   const origin = globalThis.location?.origin || 'http://localhost';
-  const base = new URL(API_BASE_URL || '/', origin);
-  if (base.origin !== origin || base.username || base.password || base.search || base.hash) throw new ApiError(0, 'INVALID_API_URL', 'عنوان الخدمة يجب أن يكون على نفس الموقع.');
+  const base = new URL(API_BASE_URL || '/api', origin);
+  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash || (base.origin !== origin && base.protocol !== 'https:')) throw new ApiError(0, 'INVALID_API_URL', 'عنوان الخدمة الخارجية لازم يستخدم HTTPS.');
   const prefix = base.pathname.replace(/\/+$/, '');
-  const url = new URL(`${prefix}${path}`, origin);
-  if (url.origin !== origin || !url.pathname.startsWith(`${prefix}/`)) throw new ApiError(0, 'INVALID_API_URL', 'مسار الخدمة غير صالح.');
+  const url = new URL(`${prefix}${path}`, base.origin);
+  if (url.origin !== base.origin || !url.pathname.startsWith(`${prefix}/`)) throw new ApiError(0, 'INVALID_API_URL', 'مسار الخدمة غير صالح.');
   return url;
 }
 function composeSignal(signal, timeoutMs) {

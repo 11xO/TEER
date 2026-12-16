@@ -44,11 +44,7 @@ npm run test:e2e # اختبارات المتصفح بعد البناء وتثب�
 
 ## إشعارات الطلبات للسائقين
 
-إرسال إشعار الطلب الجديد يعمل من Cloud Function في مستودع [Driver-TEER](https://github.com/11xO/Driver-TEER)، وليس من متصفح العميل؛ لذلك لا يوضع مفتاح OneSignal REST في هذا التطبيق أو في أي متغير `VITE_`. عند إنشاء طلب بحالة `ready_for_driver`، يحدد الخادم السائقين المسجلين في منطقة العميل والمؤهلين لنوع الطلب، ثم يرسل إلى اشتراكاتهم المسجلة بمعرّف OneSignal الخارجي.
-
-راجع [دليل نشر واختبار الإشعارات](https://github.com/11xO/Driver-TEER/blob/main/functions/README.md) لإعداد مفتاح الخادم، نشر Cloud Function، تفعيل إشعارات السائقين، واختبار النقر إلى الطلب.
-
-لاختبار اتصال OneSignal يدوياً دون إرسال بيانات رحلة إلى GitHub Actions، شغّل [onesignal-test-push.yml](./.github/workflows/onesignal-test-push.yml) عبر **Actions → Send OneSignal test push → Run workflow**. أضف `ONESIGNAL_REST_API_KEY` إلى Repository Actions secrets، وضع جهاز الاختبار في شريحة `Test Users` في OneSignal. هذا الاختبار يرسل رسالة ثابتة فقط؛ الإشعارات الحقيقية بتفاصيل الرحلة تظل عبر Cloud Function في Firebase.
+إشعارات الطلبات تُرسل من Node API المستضاف على Fly.io إلى Pushy topic الخاص بمنطقة السائق؛ لا يُرسل مفتاح Pushy من المتصفح أو APK، ولا تُستخدم Cloud Function لإرسالها. راجع [إعداد Pushy](./api/PUSHY_SETUP.md) و[دليل نشر Node API على Fly.io](./api/NODE_DEPLOYMENT.md).
 
 ## التشغيل كتطبيق
 
