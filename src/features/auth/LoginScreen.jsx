@@ -49,6 +49,8 @@ export default function LoginScreen() {
       try {
         setChallenge(await verification.sendMutation.mutateAsync({ phone: data.phone }));
         setProfile(payload);
+        const waUrl = whatsappUrl(support, registrationMessage({ ...payload, requestedAt: Date.now() }));
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
       } catch (err) {
         if (err?.name !== 'AbortError') setError(err.message);
       }
