@@ -36,16 +36,29 @@ export default function LoginScreen() {
   }
   async function submit(data) {
     if (loading) return;
-    if (!online) { toast('اتصل بالإنترنت للتسجيل', 'error'); return; }
-    setError(null);
-    const payload = { ...data, inviteCode: enabled(settings.value?.inviteActive) ? data.inviteCode : '' };
-    if (WHATSAPP_VERIFICATION_ENABLED) {
-      try { setChallenge(await verification.sendMutation.mutateAsync({ phone: data.phone })); setProfile(payload); }
-      catch (error) { if (error.name !== 'AbortError') setError(error.message); }
+    if (!online) {
+      toast('اتصل بالإنترنت للتسجيل', 'error');
       return;
     }
-    const popup = window.open('about:blank', '_blank'); if (popup) popup.opener = null;
-    try { await completeRegistration(payload, popup); } catch (error) { setError(error.message); }
+    setError(null);
+    const payload = {
+      ...data,
+      inviteCode: enabled(settings.value?.inviteActive) ? data.inviteCode : '',
+    };
+    if (WHATSAPP_VERIFICATION_ENABLED) {
+      try {
+        setChallenge(await verification.sendMutation.mutateAsync({ phone: data.phone }));
+        setProfile(payload);
+      } catch (err) {
+        if (err?.name !== 'AbortError') setError(err.message);
+      }
+      return;
+    }
+    try {
+      await completeRegistration(payload);
+    } catch (err) {
+      setError(err.message);
+    }
   }
   async function resend() {
     setError(null);
